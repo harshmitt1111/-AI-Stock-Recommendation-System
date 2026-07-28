@@ -1,0 +1,9 @@
+numpy
+pandas
+scikit-learn
+scipy
+joblib
+yfinance
+requests
+torch
+matplotlib
