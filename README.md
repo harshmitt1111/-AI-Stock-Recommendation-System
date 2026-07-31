@@ -1,5 +1,5 @@
-# EquiBrain AI Stock Recommendation System
-
+## AI Stock Recommendation System
+## This project is still in the development phase and is meant for learning and research purposes. It is not intended for real investment decisions.
 ## Overview
 This project builds a machine learning pipeline for Indian stock selection using historical market data, feature engineering, risk prediction, return prediction, recommendation generation, and backtesting.
 
