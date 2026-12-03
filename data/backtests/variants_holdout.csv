@@ -1,0 +1,5 @@
+Variant,Mean IC,IC t-stat,IC>0 %,CAGR,Sharpe,Max DD,vs EW CAGR,Turnover
+baseline,-0.019,-0.46,56%,9.0%,0.54,-23%,-3.7%,81%
+extended_excess_xs,-0.004,-0.13,52%,17.2%,0.91,-23%,+4.5%,79%
+[Momentum_12m],,,,2.0%,0.20,-30%,,
+[EqualWeight_Universe],,,,12.7%,1.02,-19%,,

@@ -25,48 +25,64 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from scipy.stats import spearmanr
-from sklearn.ensemble import RandomForestRegressor
 
 from backtesting.performance_metrics import (
     compute_metrics,
     format_metrics,
     relative_metrics,
 )
-from core.features import FEATURE_COLS
-from core.prices import load_price_file
+from core.features import FEATURE_COLS, compute_features, rank_cross_section
+from core.model import HORIZON, TARGET, TRAIN_STRIDE, XS_RANK, make_model
+from core.prices import load_price_file, symbol_from_path
 
-FEATURES_PATH = Path("data/features/all_stock_features.csv")
+CLEANED_DIR = Path("data/cleaned")
+FEATURE_START = "2015-01-01"
+MIN_COVERAGE = 0.5  # share of stocks that must have a price on a date
 NIFTY_PATH = Path("regime/regime_dataset.csv")
 OUT_DIR = Path("data/backtests")
 
-HORIZON = 21          # trading days the model predicts ahead (training target)
-TRAIN_STRIDE = 5      # use every 5th day for training: neighbouring days have
-                      # ~95% overlapping 21-day targets, so they add little
-                      # information but a lot of fit time
+
+TARGETS = {
+    "raw": "Fwd_Return",      # next-month return
+    "excess": "Fwd_Excess",   # next-month return minus that date's universe average
+    "rank": "Fwd_Rank",       # percentile rank of next-month return on that date
+}
 
 
-def make_model():
-    return RandomForestRegressor(
-        n_estimators=200,
-        max_depth=6,
-        min_samples_leaf=100,
-        n_jobs=-1,
-        random_state=42,
-    )
+def load_panel(prices_dir=None, start=FEATURE_START):
+    """Build the (Date, Ticker) feature panel straight from cleaned prices.
 
-
-def load_panel(path=None):
-    df = pd.read_csv(path or FEATURES_PATH, index_col=0, parse_dates=True)
+    Features are computed on each stock's full history and only then trimmed
+    to `start`, so rolling windows are warm on the first day.
+    """
+    frames = []
+    for file in sorted(Path(prices_dir or CLEANED_DIR).glob("*.csv")):
+        f = compute_features(load_price_file(file)).loc[start:]
+        frames.append(f.assign(Ticker=symbol_from_path(file)))
+    df = pd.concat(frames)
     df.index.name = "Date"
     df = df.reset_index()
 
     close = df.pivot(index="Date", columns="Ticker", values="Close").sort_index()
+
+    # Keep only dates most of the universe traded on. A few files that were
+    # updated later would otherwise extend the calendar past everyone else's
+    # data, and the final period would treat the missing prices as 0% returns.
+    coverage = close.notna().sum(axis=1) / close.notna().any().sum()
+    close = close[coverage >= MIN_COVERAGE]
+    df = df[df["Date"].isin(close.index)]
 
     # Training target: forward HORIZON-day return, computed on the shared
     # trading calendar so "21 days ahead" means the same thing for every stock
     fwd = close.shift(-HORIZON) / close - 1
     fwd = fwd.stack().rename("Fwd_Return").reset_index()
     df = df.merge(fwd, on=["Date", "Ticker"], how="left")
+
+    # Cross-sectional targets: remove the part of each return that is just
+    # "the whole market moved", which no stock-level feature can predict
+    by_date = df.groupby("Date")["Fwd_Return"]
+    df["Fwd_Excess"] = df["Fwd_Return"] - by_date.transform("mean")
+    df["Fwd_Rank"] = by_date.rank(pct=True) - 0.5
 
     return df, close
 
@@ -88,14 +104,28 @@ def drift(weights, returns):
     return grown / grown.sum() if grown.sum() > 0 else grown
 
 
-def run(start="2018-01-01", top_n=10, cost_bps=25.0, retrain_months=6):
-    df, close = load_panel()
+def run(start="2018-01-01", top_n=10, cost_bps=25.0, retrain_months=6,
+        end=None, features=None, target=TARGET, xs_rank=XS_RANK, panel=None,
+        verbose=True):
+    """end: last rebalance date to evaluate (training data is never cut).
+    features: feature columns (default core.features.FEATURE_COLS).
+    target: one of TARGETS.  xs_rank: rank features across stocks per date.
+    panel: pre-loaded (df, close) from load_panel, to avoid reloading."""
+    features = list(features or FEATURE_COLS)
+    target_col = TARGETS[target]
+    df, close = panel if panel is not None else load_panel()
+    df = df.dropna(subset=features)
+    if xs_rank:
+        df = rank_cross_section(df, features)
     exit_close = close.ffill()  # a stock that stops trading exits at its last price
     calendar = close.index
 
     nifty = load_price_file(NIFTY_PATH)["Close"] if NIFTY_PATH.exists() else None
 
+    last = pd.Timestamp(end) if end else calendar[-1]
+    # include the first rebalance after `end` so the last period has an exit
     rebal = month_starts(calendar, pd.Timestamp(start), calendar[-1])
+    rebal = [d for d in rebal if d <= last] + [d for d in rebal if d > last][:1]
     cost = cost_bps / 1e4
 
     model, months_since_fit = None, retrain_months
@@ -105,22 +135,24 @@ def run(start="2018-01-01", top_n=10, cost_bps=25.0, retrain_months=6):
     for t, t_next in zip(rebal[:-1], rebal[1:]):
         i = calendar.get_loc(t)
 
+        today = df[df["Date"] == t].set_index("Ticker")
+        if len(today) < top_n:
+            continue
+
         # ---- 1. (Re)train on labels known at t --------------------------
         if months_since_fit >= retrain_months:
             label_cutoff = calendar[i - HORIZON]
             train_dates = calendar[: calendar.get_loc(label_cutoff) + 1 : TRAIN_STRIDE]
-            train = df[df["Date"].isin(train_dates)].dropna(subset=FEATURE_COLS + ["Fwd_Return"])
-            model = make_model().fit(train[FEATURE_COLS], train["Fwd_Return"])
+            train = df[df["Date"].isin(train_dates)].dropna(subset=[target_col])
+            model = make_model().fit(train[features], train[target_col])
             months_since_fit = 0
-            print(f"{t.date()}  retrained on {len(train):,} rows "
+            if verbose:
+                print(f"{t.date()}  retrained on {len(train):,} rows "
                   f"(labels known up to {label_cutoff.date()})")
         months_since_fit += 1
 
         # ---- 2. Predict on today's cross-section -----------------------
-        today = df[df["Date"] == t].dropna(subset=FEATURE_COLS).set_index("Ticker")
-        if len(today) < top_n:
-            continue
-        today["Pred"] = model.predict(today[FEATURE_COLS])
+        today["Pred"] = model.predict(today[features])
 
         # Realised return from t to the next rebalance date
         realised = (exit_close.loc[t_next, today.index] / close.loc[t, today.index] - 1).dropna()

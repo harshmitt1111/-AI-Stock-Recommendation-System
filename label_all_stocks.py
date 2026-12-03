@@ -15,9 +15,11 @@ df["Future_Return_12m"] = (
 # Drop rows without future data
 df = df.dropna(subset=["Future_Return_12m"])
 
-# Label top 30% performers (GLOBAL ranking)
-threshold = df["Future_Return_12m"].quantile(0.70)
-df["Target"] = (df["Future_Return_12m"] >= threshold).astype(int)
+# Label the top 30% of stocks *on each date*. A single cutoff over the whole
+# 2015-2025 history mixed bull and bear years: in a strong year most stocks
+# were labelled winners, and the cutoff itself used future returns.
+pct = df.groupby(df.index)["Future_Return_12m"].rank(pct=True)
+df["Target"] = (pct > 0.70).astype(int)
 
 df.to_csv("data/features/all_stock_labeled.csv")
 
