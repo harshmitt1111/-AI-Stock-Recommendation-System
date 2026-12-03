@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 
 import backtesting.walk_forward as wf
+import core.model as cm
 import prepare_live_features as live
 from core.features import FEATURE_COLS, compute_features
 from core.prices import load_price_file, save_price_file
@@ -96,18 +97,14 @@ def test_live_features_match_training_features(tmp_path, monkeypatch):
 # -------------------------------------------------------------- backtest
 
 def test_backtest_never_trains_on_unrealised_labels(tmp_path, monkeypatch):
-    frames = []
+    prices_dir = tmp_path / "cleaned"
     for i in range(15):
-        f = compute_features(synthetic_prices(n_days=900, seed=i)).dropna()
-        f["Ticker"] = f"S{i}"
-        frames.append(f)
-    features_path = tmp_path / "features.csv"
-    pd.concat(frames).to_csv(features_path)
+        save_price_file(synthetic_prices(n_days=900, seed=i), prices_dir / f"S{i}.NS.csv")
 
-    monkeypatch.setattr(wf, "FEATURES_PATH", features_path)
+    monkeypatch.setattr(wf, "CLEANED_DIR", prices_dir)
     monkeypatch.setattr(wf, "NIFTY_PATH", tmp_path / "missing.csv")
 
-    df, close = wf.load_panel(features_path)
+    df, close = wf.load_panel(prices_dir)
     calendar = close.index
     fits = []
 
@@ -127,3 +124,32 @@ def test_backtest_never_trains_on_unrealised_labels(tmp_path, monkeypatch):
         i = calendar.get_loc(rebalance_date)
         # the label of the last training row must end on or before the rebalance date
         assert calendar.get_loc(last_train_date) + wf.HORIZON <= i
+
+
+# ----------------------------------------------------------------- model
+
+def _tiny_bundle(tmp_path, monkeypatch, n=40, seed=0):
+    rng = np.random.default_rng(seed)
+    X = pd.DataFrame(rng.random((n * 20, len(cm.FEATURE_COLS))) - 0.5, columns=cm.FEATURE_COLS)
+    model = cm.make_model().set_params(n_estimators=10, min_samples_leaf=5).fit(X, X.iloc[:, 0])
+    path = tmp_path / "model.joblib"
+    cm.save_bundle(model, market_mean_return=0.01, train_end="2025-01-01", path=path)
+    return path
+
+
+def test_live_prediction_uses_cross_sectional_ranks(tmp_path, monkeypatch):
+    bundle = cm.load_bundle(_tiny_bundle(tmp_path, monkeypatch))
+    rng = np.random.default_rng(1)
+    live = pd.DataFrame(rng.normal(size=(30, len(cm.FEATURE_COLS))), columns=cm.FEATURE_COLS)
+
+    a = cm.predict_live(live, bundle)["Expected_Excess"]
+    b = cm.predict_live(live * 2 + 5, bundle)["Expected_Excess"]  # same order, new scale
+    np.testing.assert_allclose(a, b)
+    np.testing.assert_allclose(cm.predict_live(live, bundle)["Expected_Return"], a + 0.01)
+
+
+def test_model_trained_on_other_features_is_rejected(tmp_path, monkeypatch):
+    path = _tiny_bundle(tmp_path, monkeypatch)
+    monkeypatch.setattr(cm, "FEATURE_COLS", cm.FEATURE_COLS[:-1])
+    with pytest.raises(ValueError, match="different features"):
+        cm.load_bundle(path)

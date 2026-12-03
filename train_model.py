@@ -35,9 +35,13 @@ y = df["Target"]
 # --------------------------------------------------
 # 3. Define strict time splits (NO LEAKAGE)
 # --------------------------------------------------
-train_end = "2021-12-31"
+# The label looks 252 trading days ahead, so training rows must end 252
+# trading days before the test period or their labels overlap it.
+LABEL_HORIZON = 252
 test_start = "2022-01-01"
 test_end = "2025-12-31"
+dates = df.index.unique().sort_values()
+train_end = dates[dates.searchsorted(pd.Timestamp(test_start)) - LABEL_HORIZON - 1]
 
 X_train = X.loc[:train_end]
 y_train = y.loc[:train_end]
@@ -88,12 +92,3 @@ joblib.dump(scaler, "models/scaler.pkl")
 
 print("\n✅ Model and scaler saved successfully.")
 print("➡ Ready for 2026 live predictions.")
-
-# Create models directory if it doesn't exist
-os.makedirs("models", exist_ok=True)
-
-# Save trained model and scaler
-joblib.dump(model, "models/rf_model.pkl")
-joblib.dump(scaler, "models/scaler.pkl")
-
-print("✅ Model and scaler saved to models/")

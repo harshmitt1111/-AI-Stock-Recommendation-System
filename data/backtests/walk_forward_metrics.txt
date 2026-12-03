@@ -5,14 +5,14 @@ Avg universe: 80 stocks
 Caveat      : survivorship bias (today's index members only)
 
 [Model]
-  Total Return             385.49%
-  CAGR                      21.59%
-  Volatility                26.95%
-  Sharpe                      0.87
-  Max Drawdown             -38.35%
-  Best Period               24.78%
-  Worst Period             -28.10%
-  Win Rate                  59.79%
+  Total Return             955.36%
+  CAGR                      33.85%
+  Volatility                25.21%
+  Sharpe                      1.30
+  Max Drawdown             -34.43%
+  Best Period               19.95%
+  Worst Period             -25.25%
+  Win Rate                  70.10%
 
 [Momentum_12m]
   Total Return             385.09%
@@ -45,19 +45,19 @@ Caveat      : survivorship bias (today's index members only)
   Win Rate                  60.82%
 
 [Model vs EqualWeight_Universe]
-  Excess Return (ann.)       3.04%
-  Tracking Error            14.17%
-  Information Ratio           0.21
-  Beat Benchmark %          50.52%
+  Excess Return (ann.)      12.37%
+  Tracking Error            12.45%
+  Information Ratio           0.99
+  Beat Benchmark %          56.70%
 
 [Model vs Momentum_12m]
-  Excess Return (ann.)       1.12%
-  Tracking Error            16.41%
-  Information Ratio           0.07
-  Beat Benchmark %          49.48%
+  Excess Return (ann.)      10.46%
+  Tracking Error            14.12%
+  Information Ratio           0.74
+  Beat Benchmark %          59.79%
 
 [Prediction quality]
-  Mean IC                     0.01
-  IC t-stat                   0.82
-  IC > 0 %                  58.76%
-  Avg Turnover              81.59%
+  Mean IC                     0.04
+  IC t-stat                   2.69
+  IC > 0 %                  61.86%
+  Avg Turnover              81.28%

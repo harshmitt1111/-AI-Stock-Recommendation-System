@@ -37,18 +37,40 @@ Walk-forward: every month the model is retrained only on labels already known
 at that date (21-day embargo), picks the top 10 stocks, holds them for a month
 and pays 25 bps per side. Results are written to `data/backtests/walk_forward_*`.
 
-Latest run (Jan 2018 - Feb 2026, net of costs):
+### Model
+`core/model.py`: a random forest that predicts each stock's next-month return
+**relative to the universe average**, from 11 features (`core/features.py`)
+**ranked across stocks on each date**. Training and live prediction share the
+same feature and model code; the saved model refuses to run if the feature
+list changes.
 
-| Strategy | CAGR | Sharpe | Max DD |
+### How it was chosen
+`python -m backtesting.compare_variants` compares six variants fixed in
+advance, on 2018-2023 only, and picks the one with the highest mean rank IC.
+2024-2026 was held out and evaluated once.
+
+| Development 2018-2023 | Mean IC | IC t-stat | CAGR | Sharpe |
+|---|---|---|---|---|
+| Previous model (raw return, 5 features) | 0.025 | 1.5 | 26.3% | 0.96 |
+| **Chosen: excess return, 11 ranked features** | **0.061** | **3.3** | 40.1% | 1.41 |
+| 12-month momentum (no ML) | - | - | 29.2% | 1.22 |
+| Equal-weight universe | - | - | 23.1% | 1.17 |
+
+| Hold-out 2024 - Feb 2026 | Mean IC | CAGR | Sharpe |
 |---|---|---|---|
-| Model (top 10) | 21.6% | 0.87 | -38% |
-| 12-month momentum, top 10 (no ML) | 21.6% | 0.99 | -30% |
-| Equal-weight, all stocks | 20.3% | 1.13 | -29% |
-| Nifty 50 | 11.3% | 0.72 | -32% |
+| Previous model | -0.019 | 9.0% | 0.54 |
+| **Chosen model** | -0.004 | 17.2% | 0.91 |
+| 12-month momentum (no ML) | - | 2.0% | 0.20 |
+| Equal-weight universe | - | 12.7% | 1.02 |
 
-Mean rank IC is 0.01 (t = 0.8): the model does not yet rank stocks better
-than chance, and does not beat simple baselines.
+**The ranking edge did not hold up on the hold-out period** (IC about 0). The
+new model is better than the previous one in both periods, but there is no
+evidence yet that it predicts returns better than chance going forward.
 
-**Known limitations:** the universe is today's Nifty-100 list, so the
+**Known limitations:**
+- The universe is today's Nifty-100 list, so the
 backtest has survivorship bias and all strategies look better than they
 would have in real time.
+- Predictions lean towards high-volatility stocks, whose large swings dominate
+the excess-return target. Buy/Hold/Avoid thresholds and the downside-risk
+score have not been recalibrated yet.

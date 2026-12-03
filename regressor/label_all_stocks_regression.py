@@ -77,6 +77,13 @@ df["Target_1M_Return"] = (
 
 df = df.dropna(subset=["Target_1M_Return"])
 
+# Excess return vs the universe average on the same date. Most of a stock's
+# monthly return is the whole market moving, which stock features cannot
+# predict; removing it leaves the part that stock selection is about.
+df["Target_1M_Excess"] = (
+    df["Target_1M_Return"] - df.groupby("DATE")["Target_1M_Return"].transform("mean")
+)
+
 # -------------------------------------------------
 # SAVE OUTPUT
 # -------------------------------------------------
