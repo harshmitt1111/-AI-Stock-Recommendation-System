@@ -20,11 +20,12 @@ from pathlib import Path
 import pandas as pd
 import yfinance as yf
 
+from core.config import cfg
 from core.prices import PRICE_COLS, save_price_file
 
-DATA_FOLDER = Path("data/raw")
-UNIVERSE_FILE = Path("data/universe/nifty_100_plus.csv")
-START_DATE = "2015-01-01"
+DATA_FOLDER = cfg.paths.raw
+UNIVERSE_FILE = cfg.paths.universe
+START_DATE = cfg.data.download_start
 
 
 def load_universe(path=UNIVERSE_FILE):
@@ -67,6 +68,18 @@ def download(symbols, start=START_DATE, out_dir=DATA_FOLDER, pause=0.5):
     return saved, failed
 
 
+def download_benchmark(symbol=None, path=None, start=None):
+    """Nifty 50 index prices, used only as a backtest benchmark."""
+    symbol = symbol or cfg.data.benchmark_symbol
+    path = Path(path or cfg.paths.benchmark)
+    df = fetch_one(symbol, start or "2010-01-01")
+    if df.empty:
+        print(f"Benchmark {symbol}: no data")
+        return
+    save_price_file(df, path)
+    print(f"Benchmark {symbol}: {len(df)} rows -> {path}")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--start", default=START_DATE)
@@ -76,3 +89,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     download(args.symbols or load_universe(), start=args.start, out_dir=args.out)
+    if not args.symbols:
+        download_benchmark()

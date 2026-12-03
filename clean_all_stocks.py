@@ -6,12 +6,13 @@ applies it to each raw file and reports what happened.
 
 from pathlib import Path
 
+from core.config import cfg
 from core.prices import load_price_file, save_price_file
 
-RAW_DIR = Path("data/raw")
+RAW_DIR = cfg.paths.raw
 # Every downstream script reads data/cleaned. This used to write to
 # data/clean, so the pipeline silently ran on stale files.
-CLEAN_DIR = Path("data/cleaned")
+CLEAN_DIR = cfg.paths.cleaned
 
 print("=" * 60)
 print("CLEANING ALL STOCK PRICE FILES")

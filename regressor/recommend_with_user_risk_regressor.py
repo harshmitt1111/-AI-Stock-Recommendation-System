@@ -5,9 +5,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # run from anywher
 
 import pandas as pd
 
+from core.config import cfg
 from core.model import load_bundle, predict_live
 
-FEATURES_DIR = Path("data/features")
+FEATURES_DIR = cfg.paths.features
 # Annualised 30-day volatility cap for Conservative. Was 0.02 when live
 # volatility was (wrongly) a daily figure; 0.02 * sqrt(252) keeps the intent.
 CONSERVATIVE_MAX_VOL = 0.32

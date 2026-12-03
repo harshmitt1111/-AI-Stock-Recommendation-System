@@ -13,10 +13,11 @@ from pathlib import Path
 
 import pandas as pd
 
+from core.config import cfg
 from core.model import load_bundle, predict_live
 
-FEATURES_DIR = Path("data/features")
-OUTPUT_DIR = Path("data/predictions")
+FEATURES_DIR = cfg.paths.features
+OUTPUT_DIR = cfg.paths.predictions
 
 
 def main():

@@ -31,17 +31,18 @@ from backtesting.performance_metrics import (
     format_metrics,
     relative_metrics,
 )
+from core.config import cfg
 from core.features import FEATURE_COLS, compute_features, rank_cross_section
 from core.model import HORIZON, TARGET, TRAIN_STRIDE, XS_RANK, make_model
 from core.prices import load_price_file, symbol_from_path
 from core.recommend import PORTFOLIO_SIZE, select_buys
 from core.risk import RISK_MODEL_FEATURES, RISK_MODEL_KIND, drawdown_labels, make_risk_model
 
-CLEANED_DIR = Path("data/cleaned")
-FEATURE_START = "2015-01-01"
+CLEANED_DIR = cfg.paths.cleaned
+FEATURE_START = cfg.data.feature_start
 MIN_COVERAGE = 0.5  # share of stocks that must have a price on a date
-NIFTY_PATH = Path("regime/regime_dataset.csv")
-OUT_DIR = Path("data/backtests")
+NIFTY_PATH = cfg.paths.benchmark
+OUT_DIR = cfg.paths.backtests
 
 
 TARGETS = {
@@ -277,11 +278,12 @@ def plot(results, path):
 
 def main():
     parser = argparse.ArgumentParser(description="Walk-forward backtest")
-    parser.add_argument("--start", default="2018-01-01")
-    parser.add_argument("--top-n", type=int, default=10)
-    parser.add_argument("--cost-bps", type=float, default=25.0,
+    bt = cfg.backtest
+    parser.add_argument("--start", default=bt.start)
+    parser.add_argument("--top-n", type=int, default=bt.top_n)
+    parser.add_argument("--cost-bps", type=float, default=bt.cost_bps,
                         help="cost per side in basis points (STT+brokerage+slippage)")
-    parser.add_argument("--retrain-months", type=int, default=6)
+    parser.add_argument("--retrain-months", type=int, default=bt.retrain_months)
     args = parser.parse_args()
 
     results, picks = run(args.start, args.top_n, args.cost_bps, args.retrain_months)

@@ -18,13 +18,14 @@ from pathlib import Path
 
 import joblib
 import numpy as np
+from core.config import cfg
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-RISK_MODEL_PATH = Path("models/risk_model.joblib")
+RISK_MODEL_PATH = cfg.paths.models / "risk_model.joblib"
 
 RISK_HORIZON = 21          # trading days
 DRAWDOWN_THRESHOLD = -0.10

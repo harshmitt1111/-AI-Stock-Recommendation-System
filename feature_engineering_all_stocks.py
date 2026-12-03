@@ -8,12 +8,13 @@ from pathlib import Path
 
 import pandas as pd
 
+from core.config import cfg
 from core.features import compute_features
 from core.prices import load_price_file, symbol_from_path
 
-CLEANED_DIR = Path("data/cleaned")
-FEATURE_DIR = Path("data/features")
-START_DATE = "2015-01-01"
+CLEANED_DIR = cfg.paths.cleaned
+FEATURE_DIR = cfg.paths.features
+START_DATE = cfg.data.feature_start
 
 FEATURE_DIR.mkdir(parents=True, exist_ok=True)
 

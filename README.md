@@ -1,32 +1,64 @@
-## AI Stock Recommendation System
-## This project is still in the development phase and is meant for learning and research purposes. It is not intended for real investment decisions.
-## Overview
-This project builds a machine learning pipeline for Indian stock selection using historical market data, feature engineering, risk prediction, return prediction, recommendation generation, and backtesting.
+# AI Stock Recommendation System
 
-## Pipeline
-1. Download stock data
-2. Clean data
-3. Generate technical features
-4. Train ML models
-5. Predict downside risk
-6. Predict expected returns
-7. Combine risk and return scores
-8. Generate Buy/Hold/Sell recommendations
-9. Backtest the strategy
+> **For learning and research only.** This is not investment advice and is not
+> intended for real investment decisions.
 
-## Installation
+A machine-learning pipeline for Indian large-cap stocks (a Nifty-100 universe).
+It downloads daily prices, builds features, predicts each stock's next-month
+return relative to its peers and its chance of a 10% fall, turns these into
+Buy / Hold / Avoid for a chosen risk profile, and checks everything with a
+walk-forward backtest.
+
+## Quickstart
+Requires Python 3.11+.
+
 ```bash
 pip install -r requirements.txt
+python run.py all                      # download -> prepare -> train -> predict -> backtest
 ```
 
-## Run
-```bash
-python run_full_ml_pipeline.py
-```
+Generated data and models are not stored in git; the first `run.py all`
+downloads prices from Yahoo Finance (about 1-2 minutes) and builds the rest
+(about 1 minute).
 
-## Tests
-```bash
-python -m pytest -q
+## Commands
+| Command | What it does |
+|---|---|
+| `python run.py download` | Prices for every stock in the universe, plus the Nifty 50 benchmark |
+| `python run.py prepare` | Clean prices, build features, label next-month returns |
+| `python run.py train` | Train the return model and the downside-risk model |
+| `python run.py predict --profile balanced` | Live predictions and Buy / Hold / Avoid (`conservative`, `balanced`, `aggressive`) |
+| `python run.py backtest` | Walk-forward backtest, results in `data/backtests/` |
+| `python run.py all --no-download` | Everything except the download |
+| `python -m pytest -q` | Tests (use synthetic data, no download needed) |
+
+Add `--dry-run` to any command to list its steps without running them.
+
+## Configuration
+All paths, dates and defaults are in [`config.toml`](config.toml): data
+folders, download start date, default risk profile, and backtest settings
+(start date, number of stocks, transaction cost). Unknown keys are rejected,
+so a typo fails loudly. To use another file: `STOCKAI_CONFIG=my.toml python run.py all`.
+
+The stock universe is `data/universe/nifty_100_plus.csv`, one Yahoo ticker per row.
+
+## Project layout
+```
+run.py                     single entry point
+config.toml                settings
+core/                      shared code used by both training and live use
+  prices.py                read/write price files (handles every yfinance format)
+  features.py              the one definition of every feature
+  model.py                 return model: settings, saving, live prediction
+  risk.py                  downside-risk model: P(10% fall within a month)
+  recommend.py             Buy / Hold / Avoid rules per risk profile
+  config.py                loads config.toml
+backtesting/               walk-forward backtest and model-selection scripts
+regressor/                 return labels and return-model training
+*.py (root)                pipeline steps called by run.py
+tests/                     pytest suite
+archive/                   earlier experiments not used by the pipeline (see its README)
+data/                      generated, not in git (except data/universe/)
 ```
 
 ## Backtest
