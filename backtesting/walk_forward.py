@@ -34,6 +34,8 @@ from backtesting.performance_metrics import (
 from core.features import FEATURE_COLS, compute_features, rank_cross_section
 from core.model import HORIZON, TARGET, TRAIN_STRIDE, XS_RANK, make_model
 from core.prices import load_price_file, symbol_from_path
+from core.recommend import PORTFOLIO_SIZE, select_buys
+from core.risk import RISK_MODEL_FEATURES, RISK_MODEL_KIND, drawdown_labels, make_risk_model
 
 CLEANED_DIR = Path("data/cleaned")
 FEATURE_START = "2015-01-01"
@@ -99,15 +101,19 @@ def turnover(new_w, old_w):
 
 
 def drift(weights, returns):
-    """Weights after one holding period of price moves."""
+    """Weights after one holding period of price moves. Any weight not
+    allocated to stocks is cash, which earns 0."""
     grown = weights * (1 + returns.reindex(weights.index).fillna(0))
-    return grown / grown.sum() if grown.sum() > 0 else grown
+    total = grown.sum() + (1 - weights.sum())
+    return grown / total if total > 0 else grown
 
 
 def run(start="2018-01-01", top_n=10, cost_bps=25.0, retrain_months=6,
         end=None, features=None, target=TARGET, xs_rank=XS_RANK, panel=None,
-        verbose=True):
+        verbose=True, profile=None):
     """end: last rebalance date to evaluate (training data is never cut).
+    profile: if set, hold exactly the stocks core.recommend would label BUY
+    for that profile (variable count, cash if none) instead of the top_n.
     features: feature columns (default core.features.FEATURE_COLS).
     target: one of TARGETS.  xs_rank: rank features across stocks per date.
     panel: pre-loaded (df, close) from load_panel, to avoid reloading."""
@@ -115,6 +121,13 @@ def run(start="2018-01-01", top_n=10, cost_bps=25.0, retrain_months=6,
     target_col = TARGETS[target]
     df, close = panel if panel is not None else load_panel()
     df = df.dropna(subset=features)
+
+    risk_cols = [f"risk_{c}" for c in RISK_MODEL_FEATURES]
+    if profile:
+        # The risk model uses raw (unranked) values, so keep a copy before ranking
+        df = df.merge(drawdown_labels(close).reset_index(), on=["Date", "Ticker"], how="left")
+        df[risk_cols] = df[RISK_MODEL_FEATURES].to_numpy()
+
     if xs_rank:
         df = rank_cross_section(df, features)
     exit_close = close.ffill()  # a stock that stops trading exits at its last price
@@ -145,6 +158,10 @@ def run(start="2018-01-01", top_n=10, cost_bps=25.0, retrain_months=6,
             train_dates = calendar[: calendar.get_loc(label_cutoff) + 1 : TRAIN_STRIDE]
             train = df[df["Date"].isin(train_dates)].dropna(subset=[target_col])
             model = make_model().fit(train[features], train[target_col])
+            if profile:
+                known = df[(df["Date"] <= label_cutoff)].dropna(subset=["Downside_Event"])
+                risk_model = make_risk_model(RISK_MODEL_KIND).fit(
+                    known[risk_cols], known["Downside_Event"])
             months_since_fit = 0
             if verbose:
                 print(f"{t.date()}  retrained on {len(train):,} rows "
@@ -159,16 +176,22 @@ def run(start="2018-01-01", top_n=10, cost_bps=25.0, retrain_months=6,
         today = today.loc[realised.index]
 
         # ---- 3. Build portfolios ---------------------------------------
-        model_picks = today["Pred"].nlargest(top_n).index
+        if profile:
+            today["Prob"] = risk_model.predict_proba(today[risk_cols])[:, 1]
+            model_picks = select_buys(today["Pred"], today["Prob"], profile)
+        else:
+            model_picks = today["Pred"].nlargest(top_n).index
         mom_picks = today["Momentum_12m"].nlargest(top_n).index
 
-        new_model = pd.Series(1 / top_n, index=model_picks)
+        # profiles: 1/PORTFOLIO_SIZE per stock, unfilled slots in cash
+        slot = 1 / PORTFOLIO_SIZE if profile else 1 / max(len(model_picks), 1)
+        new_model = pd.Series(slot, index=model_picks)
         new_mom = pd.Series(1 / top_n, index=mom_picks)
 
         # ---- 4. Returns net of costs -----------------------------------
         to_model = turnover(new_model, w_model)
         to_mom = turnover(new_mom, w_mom)
-        r_model = realised[model_picks].mean() - cost * to_model
+        r_model = (new_model * realised[model_picks]).sum() - cost * to_model
         r_mom = realised[mom_picks].mean() - cost * to_mom
 
         w_model = drift(new_model, realised)
@@ -186,6 +209,10 @@ def run(start="2018-01-01", top_n=10, cost_bps=25.0, retrain_months=6,
             "Model": r_model, "Momentum_12m": r_mom,
             "EqualWeight_Universe": realised.mean(), "Nifty50": r_nifty,
             "Turnover": to_model, "IC": ic, "Universe_Size": len(today),
+            "N_Picks": len(model_picks),
+            **({"Pick_Pred_Risk": today.loc[model_picks, "Prob"].mean(),
+                "Pick_Fall_Rate": today.loc[model_picks, "Downside_Event"].mean()}
+               if profile else {}),
         })
         picks_log.extend(
             {"Date": t, "Ticker": s, "Pred": today.at[s, "Pred"], "Realised": realised[s]}

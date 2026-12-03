@@ -9,6 +9,8 @@ import pytest
 
 import backtesting.walk_forward as wf
 import core.model as cm
+import core.recommend as rec
+import core.risk as risk
 import prepare_live_features as live
 from core.features import FEATURE_COLS, compute_features
 from core.prices import load_price_file, save_price_file
@@ -153,3 +155,42 @@ def test_model_trained_on_other_features_is_rejected(tmp_path, monkeypatch):
     monkeypatch.setattr(cm, "FEATURE_COLS", cm.FEATURE_COLS[:-1])
     with pytest.raises(ValueError, match="different features"):
         cm.load_bundle(path)
+
+
+# ------------------------------------------------------------------ risk
+
+def test_drawdown_label_marks_10pct_fall_within_window():
+    dates = pd.bdate_range("2024-01-01", periods=80)
+    path = np.full(80, 100.0)
+    path[30] = 89.0          # an 11% dip on day 30, recovered the next day
+    close = pd.DataFrame({"A": path}, index=dates)
+    y = risk.drawdown_labels(close).xs("A", level=1)
+
+    assert y.iloc[9] == 1    # day 30 is within days 10..30
+    assert y.iloc[8] == 0    # day 30 is 22 days after day 8: outside the window
+    assert y.iloc[30] == 0   # the dip day itself compares against later prices
+    # the last 21 days' outcomes are not known yet, so they get no label
+    assert y.index.max() == dates[-risk.RISK_HORIZON - 1]
+
+
+def test_conservative_buys_only_within_tolerance_and_holds_at_most_ten():
+    n = 40
+    pred = pd.Series(np.linspace(1, 0, n), index=[f"S{i}" for i in range(n)])
+    prob = pd.Series(np.where(np.arange(n) % 2 == 0, 0.08, 0.25), index=pred.index)
+
+    buys = rec.select_buys(pred, prob, "conservative")
+    assert len(buys) == rec.PORTFOLIO_SIZE
+    assert (prob[buys] <= rec.PROFILES["conservative"]["max_risk"]).all()
+    assert list(buys) == list(pred[prob <= 0.10].nlargest(10).index)
+
+    actions = rec.assign_actions(pred, prob, "Conservative")  # case-insensitive
+    assert (actions[prob > 0.15] == "AVOID").all()             # over tolerance + margin
+    assert set(actions[actions == "BUY"].index) == set(buys)
+
+    aggressive = rec.select_buys(pred, prob, "aggressive")
+    assert list(aggressive) == list(pred.nlargest(10).index)  # no risk filter
+
+
+def test_unknown_profile_is_rejected():
+    with pytest.raises(ValueError, match="Unknown profile"):
+        rec.get_profile("moderate")

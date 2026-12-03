@@ -62,6 +62,11 @@ def main():
         "regressor/train_model_regressor.py"
     )
 
+    run_step(
+        "Train Downside-Risk Model",
+        "train_risk_model.py"
+    )
+
 
     # -----------------------------
     # MARKET REGIME MODEL

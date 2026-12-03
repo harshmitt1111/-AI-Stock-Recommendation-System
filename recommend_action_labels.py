@@ -1,70 +1,52 @@
-import pandas as pd
+"""Label every stock BUY / HOLD / AVOID for a risk profile.
+
+Rules (core/recommend.py):
+  * BUY   - the 10 best-ranked stocks by predicted return among those whose
+            P(10% fall within a month) is within the profile's tolerance
+  * AVOID - bottom 30% by predicted return, or risk well over tolerance
+  * HOLD  - everything else
+
+Usage:
+    python recommend_action_labels.py --profile balanced
+"""
+
+import argparse
 from pathlib import Path
 
-# ================================
-# CONFIG
-# ================================
-USER_PROFILE = "Balanced"  # Conservative | Balanced | Aggressive
+import pandas as pd
+
+from core.recommend import PROFILES, assign_actions, get_profile
+
 PREDICTIONS_DIR = Path("data/predictions")
 
-# ================================
-# LOAD COMBINED FILE
-# ================================
-combined_file = PREDICTIONS_DIR / "combined_risk_return_recommendations.csv"
-df = pd.read_csv(combined_file)
 
-print("\nFINAL STOCK RECOMMENDATIONS")
-print("User Profile:", USER_PROFILE)
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--profile", default="balanced", type=str.lower, choices=list(PROFILES))
+    args = parser.parse_args()
+    profile, rules = get_profile(args.profile)
 
-# ================================
-# ACTION LOGIC
-# ================================
-def decide_action(row):
-    ret = row["Expected_30D_Return_%"]
-    risk = row["Risk_Bucket"]
+    df = pd.read_csv(PREDICTIONS_DIR / "combined_risk_return_recommendations.csv")
+    df["Action"] = assign_actions(
+        df["Expected_30D_Excess_%"], df["prob_downside"], profile
+    ).values
 
-    if USER_PROFILE == "Conservative":
-        if risk == "Low" and ret >= 4:
-            return "BUY"
-        elif risk == "Low":
-            return "HOLD"
-        else:
-            return "AVOID"
+    order = {"BUY": 0, "HOLD": 1, "AVOID": 2}
+    df = df.sort_values(["Action", "Expected_30D_Excess_%"],
+                        key=lambda c: c.map(order) if c.name == "Action" else -c)
 
-    if USER_PROFILE == "Balanced":
-        if risk in ["Low", "Medium"] and ret >= 5:
-            return "BUY"
-        elif risk == "High" and ret >= 7:
-            return "HOLD"
-        elif ret >= 3:
-            return "HOLD"
-        else:
-            return "AVOID"
+    print(f"\nPROFILE: {profile}  (max P(10% fall within a month) = {rules['max_risk']:.0%})")
+    print(df["Action"].value_counts().reindex(order).fillna(0).astype(int).to_string())
+    cols = ["SYMBOL", "Expected_30D_Excess_%", "prob_downside", "Risk_Bucket", "Action"]
+    print("\nBUY list:")
+    print(df[df["Action"] == "BUY"][cols].round(3).to_string(index=False))
+    print("\nNote: in backtests the stocks this model ranks highest fell 10% somewhat more "
+          "often than prob_downside predicts (e.g. 21% vs 17% for aggressive).")
 
-    if USER_PROFILE == "Aggressive":
-        if ret >= 4:
-            return "BUY"
-        elif ret >= 1:
-            return "HOLD"
-        else:
-            return "AVOID"
+    output_path = PREDICTIONS_DIR / "final_recommendations_with_actions.csv"
+    df.to_csv(output_path, index=False)
+    print(f"\nSaved to: {output_path}")
 
-df["Action"] = df.apply(decide_action, axis=1)
 
-# ================================
-# SORT & DISPLAY
-# ================================
-df = df.sort_values(
-    by=["Action", "Expected_30D_Return_%"],
-    ascending=[True, False]
-)
-
-print(df[["SYMBOL", "Expected_30D_Return_%", "Risk_Bucket", "Action"]])
-
-# ================================
-# SAVE
-# ================================
-output_path = PREDICTIONS_DIR / "final_recommendations_with_actions.csv"
-df.to_csv(output_path, index=False)
-
-print(f"\nSaved to: {output_path}")
+if __name__ == "__main__":
+    main()
