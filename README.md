@@ -89,9 +89,11 @@ tolerance. Backtest 2018 - Feb 2026 (`python -m backtesting.compare_profiles`):
 | Aggressive | 33.8% | 25.2% | -34% | 0% |
 | Equal-weight universe | 20.3% | 18.0% | -29% | - |
 
-Risk is ordered as intended, but the conservative profile has not earned a
-return: only ~6 stocks usually pass its 10% cap, and low-volatility stocks
-lagged in 2018-2026. The stocks the return model ranks highest also fell 10%
+Risk is ordered as intended. **Conservative is a capital-protection setting by
+design:** it only buys stocks with under a 10% estimated chance of a 10% fall,
+and holds cash when fewer than 10 qualify (on average ~6 do, so ~42% cash).
+Over 2018-2026 that protected against losses but earned no return, as
+low-volatility stocks lagged. The stocks the return model ranks highest also fell 10%
 more often than prob_downside predicted (21% vs 17% for aggressive).
 
 **Known limitations:**

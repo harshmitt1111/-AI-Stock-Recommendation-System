@@ -14,6 +14,8 @@ import pandas as pd
 
 PROFILES = {
     # max_risk: highest acceptable P(10% fall within a month)
+    # Capital protection by design: often partly in cash, since only ~6
+    # stocks typically qualify (backtest 2018-2026: -0.6% CAGR, 11% vol).
     "conservative": {"max_risk": 0.10},
     "balanced": {"max_risk": 0.13},   # roughly the long-run average
     "aggressive": {"max_risk": 1.00},  # no risk filter
