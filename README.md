@@ -67,6 +67,35 @@ advance, on 2018-2023 only, and picks the one with the highest mean rank IC.
 new model is better than the previous one in both periods, but there is no
 evidence yet that it predicts returns better than chance going forward.
 
+### Downside risk and recommendations
+`prob_downside` is the model probability that a stock falls **10% or more below
+today's close at some point in the next month** (`core/risk.py`). A logistic
+regression on 30-day volatility beat richer models on 2022-2023 validation and
+beat the base rate on the 2024-2026 hold-out (AUC 0.61), with observed fall
+rates rising from 5.5% to 24% across its risk bands.
+
+```bash
+python recommend_action_labels.py --profile conservative|balanced|aggressive
+```
+Each profile **BUYs the 10 best-ranked stocks whose prob_downside is within its
+tolerance** (conservative 10%, balanced 13%, aggressive no limit); unfilled
+slots are cash. AVOID = bottom 30% by predicted return, or risk well over
+tolerance. Backtest 2018 - Feb 2026 (`python -m backtesting.compare_profiles`):
+
+| Profile | CAGR | Volatility | Max DD | Avg cash |
+|---|---|---|---|---|
+| Conservative | -0.6% | 11.4% | -23% | 42% |
+| Balanced | 17.9% | 18.5% | -28% | 3% |
+| Aggressive | 33.8% | 25.2% | -34% | 0% |
+| Equal-weight universe | 20.3% | 18.0% | -29% | - |
+
+Risk is ordered as intended. **Conservative is a capital-protection setting by
+design:** it only buys stocks with under a 10% estimated chance of a 10% fall,
+and holds cash when fewer than 10 qualify (on average ~6 do, so ~42% cash).
+Over 2018-2026 that protected against losses but earned no return, as
+low-volatility stocks lagged. The stocks the return model ranks highest also fell 10%
+more often than prob_downside predicted (21% vs 17% for aggressive).
+
 **Known limitations:**
 - The universe is today's Nifty-100 list, so the
 backtest has survivorship bias and all strategies look better than they

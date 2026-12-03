@@ -1,77 +1,43 @@
-import pandas as pd
+"""Join return and risk predictions for the same market date."""
+
 from pathlib import Path
 
-# =========================
-# PATHS
-# =========================
-BASE_DIR = Path(__file__).resolve().parent
-PRED_DIR = BASE_DIR / "data" / "predictions"
+import pandas as pd
 
-# =========================
-# FIND LATEST FILES
-# =========================
-risk_files = sorted(PRED_DIR.glob("risk_predictions_*.csv"))
-return_files = sorted(PRED_DIR.glob("return_predictions_*.csv"))
+PRED_DIR = Path(__file__).resolve().parent / "data" / "predictions"
 
-print("[INFO] Looking for prediction files...")
-print("Risk files found   :", [f.name for f in risk_files])
-print("Return files found :", [f.name for f in return_files])
 
-if not risk_files:
-    raise FileNotFoundError(
-        " No risk_predictions_*.csv found.\n"
-        " Run: python recommend_with_user_risk.py"
+def main():
+    return_files = {f.stem.split("_")[-1]: f for f in PRED_DIR.glob("return_predictions_*.csv")}
+    risk_files = {f.stem.split("_")[-1]: f for f in PRED_DIR.glob("risk_predictions_*.csv")}
+
+    common = sorted(set(return_files) & set(risk_files))
+    if not common:
+        raise FileNotFoundError(
+            "Need return_predictions_<date>.csv and risk_predictions_<date>.csv for the same "
+            "date. Run predict_next_month_returns.py and recommend_with_user_risk.py."
+        )
+    date = common[-1]
+    newest = max(set(return_files) | set(risk_files))
+    if date != newest:
+        print(f"[WARN] Newest prediction file is {newest}, but only {date} has both "
+              f"risk and return predictions; using {date}.")
+    print(f"[INFO] Market date: {date}")
+
+    df = pd.read_csv(return_files[date]).merge(
+        pd.read_csv(risk_files[date])[["SYMBOL", "prob_downside", "Risk_Bucket"]],
+        on="SYMBOL", how="inner",
     )
+    df["Return_Rank_Pct"] = df["Expected_30D_Excess_%"].rank(pct=True)
+    df = df.sort_values("Expected_30D_Excess_%", ascending=False)
 
-if not return_files:
-    raise FileNotFoundError(
-        " No return_predictions_*.csv found.\n"
-        " Run: python predict_next_month_returns.py"
-    )
+    print(df[["SYMBOL", "Expected_30D_Excess_%", "Return_Rank_Pct", "prob_downside",
+              "Risk_Bucket"]].head(15).round(3).to_string(index=False))
 
-latest_risk = risk_files[-1]
-latest_return = return_files[-1]
+    out_path = PRED_DIR / "combined_risk_return_recommendations.csv"
+    df.to_csv(out_path, index=False)
+    print(f"[OK] Saved {len(df)} rows to: {out_path}")
 
-print("[INFO] Using risk file :", latest_risk.name)
-print("[INFO] Using return file :", latest_return.name)
 
-# =========================
-# LOAD DATA
-# =========================
-df_risk = pd.read_csv(latest_risk)
-df_return = pd.read_csv(latest_return)
-
-# =========================
-# MERGE RISK + RETURN
-# =========================
-df = df_return.merge(
-    df_risk[["SYMBOL", "prob_downside", "Risk_Bucket"]],
-    on="SYMBOL",
-    how="inner"
-)
-
-# =========================
-# RISK-ADJUSTED SCORE
-# =========================
-df["Risk_Adjusted_Score"] = (
-    df["Expected_30D_Return_%"] * (1 - df["prob_downside"])
-)
-
-df = df.sort_values("Risk_Adjusted_Score", ascending=False)
-
-# =========================
-# OUTPUT
-# =========================
-print("[RUNNING] Combined Risk + Return Recommendations")
-print(df[[
-    "SYMBOL",
-    "Expected_30D_Return_%",
-    "prob_downside",
-    "Risk_Bucket",
-    "Risk_Adjusted_Score"
-]])
-
-out_path = PRED_DIR / "combined_risk_return_recommendations.csv"
-df.to_csv(out_path, index=False)
-
-print("[OK] Saved combined recommendations to:", out_path)
+if __name__ == "__main__":
+    main()
