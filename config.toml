@@ -1,0 +1,26 @@
+# Settings for the whole pipeline. Paths are relative to this file's folder.
+# Any value can be left out; core/config.py has the same defaults.
+
+[paths]
+universe = "data/universe/nifty_100_plus.csv"  # one Yahoo ticker per row (e.g. TCS.NS)
+raw = "data/raw"                  # downloaded prices
+cleaned = "data/cleaned"          # normalised prices
+features = "data/features"        # feature tables and live features
+predictions = "data/predictions"  # risk/return predictions and actions
+backtests = "data/backtests"      # backtest results
+benchmark = "data/benchmark/NIFTY50.csv"
+models = "models"
+
+[data]
+download_start = "2015-01-01"     # first date to download
+feature_start = "2015-01-01"      # first date kept in the feature tables
+benchmark_symbol = "^NSEI"        # Nifty 50, used only as a backtest benchmark
+
+[recommend]
+profile = "balanced"              # conservative | balanced | aggressive
+
+[backtest]
+start = "2018-01-01"
+top_n = 10
+cost_bps = 25                     # per side: STT + brokerage + slippage
+retrain_months = 6

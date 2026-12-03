@@ -6,3 +6,8 @@ venv/
 .ipynb_checkpoints/
 .DS_Store
 models/
+
+# Generated data: recreate with `python run.py all`.
+# Only the stock universe (an input) is tracked.
+data/*
+!data/universe/

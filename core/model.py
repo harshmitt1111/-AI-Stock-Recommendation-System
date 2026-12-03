@@ -17,9 +17,10 @@ import joblib
 import pandas as pd
 from sklearn.ensemble import RandomForestRegressor
 
+from core.config import cfg
 from core.features import FEATURE_COLS, rank_cross_section
 
-MODEL_PATH = Path("models/return_model.joblib")
+MODEL_PATH = cfg.paths.models / "return_model.joblib"
 
 HORIZON = 21          # trading days ahead the model predicts
 TRAIN_STRIDE = 5      # train on every 5th date: neighbouring dates have ~95%

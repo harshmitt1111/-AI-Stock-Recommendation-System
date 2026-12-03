@@ -1,9 +1,0 @@
-Variant,Mean IC,IC t-stat,IC>0 %,CAGR,Sharpe,Max DD,vs EW CAGR,Turnover
-baseline,0.025,1.49,60%,26.3%,0.96,-38%,+3.2%,82%
-legacy_excess,0.040,2.51,60%,35.9%,1.23,-30%,+12.8%,86%
-legacy_rank_xs,0.035,2.13,61%,32.3%,1.22,-30%,+9.2%,97%
-extended_excess,0.041,2.15,61%,39.5%,1.30,-36%,+16.4%,81%
-extended_excess_xs,0.061,3.31,65%,40.1%,1.41,-34%,+17.1%,83%
-extended_rank_xs,0.060,3.19,64%,38.3%,1.48,-29%,+15.2%,94%
-[Momentum_12m],,,,29.2%,1.22,-28%,,
-[EqualWeight_Universe],,,,23.1%,1.17,-29%,,

@@ -1,10 +1,12 @@
-numpy
-pandas
-scikit-learn
-scipy
-joblib
-yfinance
-requests
-torch
-matplotlib
-pytest
+# Python 3.11+ (config.toml is read with the standard-library tomllib).
+# Tested with numpy 2.3, pandas 2.3, scikit-learn 1.7, scipy 1.16, yfinance 1.1.
+numpy>=2.0,<3
+pandas>=2.2,<3
+scikit-learn>=1.5,<2
+scipy>=1.13,<2
+joblib>=1.4,<2
+yfinance>=1.0,<2
+matplotlib>=3.8,<4
+pytest>=8,<9
+
+# archive/regime only: torch

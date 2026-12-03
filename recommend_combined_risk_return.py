@@ -2,9 +2,10 @@
 
 from pathlib import Path
 
+from core.config import cfg
 import pandas as pd
 
-PRED_DIR = Path(__file__).resolve().parent / "data" / "predictions"
+PRED_DIR = cfg.paths.predictions
 
 
 def main():

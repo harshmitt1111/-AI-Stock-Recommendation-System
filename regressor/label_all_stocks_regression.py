@@ -1,8 +1,14 @@
-import pandas as pd
+import sys
 from pathlib import Path
 
-INPUT_PATH = Path("data/features/all_stock_features.csv")
-OUTPUT_PATH = Path("data/features/all_stock_labeled_regression.csv")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # run from anywhere
+
+import pandas as pd
+
+from core.config import cfg
+
+INPUT_PATH = cfg.paths.features / "all_stock_features.csv"
+OUTPUT_PATH = cfg.paths.features / "all_stock_labeled_regression.csv"
 
 print("🔹 Loading historical features...")
 

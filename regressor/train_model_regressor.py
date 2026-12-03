@@ -17,10 +17,11 @@ import numpy as np
 import pandas as pd
 from scipy.stats import spearmanr
 
+from core.config import cfg
 from core.features import FEATURE_COLS, rank_cross_section
 from core.model import HORIZON, MODEL_PATH, TRAIN_STRIDE, XS_RANK, make_model, save_bundle
 
-DATA_PATH = Path("data/features/all_stock_labeled_regression.csv")
+DATA_PATH = cfg.paths.features / "all_stock_labeled_regression.csv"
 TARGET_COL = "Target_1M_Excess"
 TEST_START = pd.Timestamp("2022-01-01")
 

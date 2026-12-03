@@ -6,11 +6,13 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import classification_report
 
+from core.config import cfg
+
 # --------------------------------------------------
 # 1. Load labeled feature data
 # --------------------------------------------------
 df = pd.read_csv(
-    "data/features/all_stock_labeled.csv",
+    cfg.paths.features / "all_stock_labeled.csv",
     index_col=0,
     parse_dates=True
 )
@@ -85,10 +87,10 @@ print(classification_report(y_test, y_pred))
 # --------------------------------------------------
 # 7. Save model & scaler for LIVE (2026+)
 # --------------------------------------------------
-os.makedirs("models", exist_ok=True)
+os.makedirs(cfg.paths.models, exist_ok=True)
 
-joblib.dump(model, "models/rf_model.pkl")
-joblib.dump(scaler, "models/scaler.pkl")
+joblib.dump(model, cfg.paths.models / "rf_model.pkl")
+joblib.dump(scaler, cfg.paths.models / "scaler.pkl")
 
 print("\n✅ Model and scaler saved successfully.")
 print("➡ Ready for 2026 live predictions.")

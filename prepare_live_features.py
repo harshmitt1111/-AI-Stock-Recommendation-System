@@ -10,11 +10,12 @@ from pathlib import Path
 
 import pandas as pd
 
+from core.config import cfg
 from core.features import FEATURE_COLS, MIN_HISTORY, compute_features
 from core.prices import load_price_file, symbol_from_path
 
-CLEANED_DIR = Path("data/cleaned")
-FEATURES_DIR = Path("data/features")
+CLEANED_DIR = cfg.paths.cleaned
+FEATURES_DIR = cfg.paths.features
 # A stock whose last price is older than this (calendar days) relative to the
 # market date is skipped rather than given stale features.
 MAX_STALENESS_DAYS = 5

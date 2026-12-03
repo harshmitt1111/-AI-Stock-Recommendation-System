@@ -15,14 +15,16 @@ from pathlib import Path
 
 import pandas as pd
 
+from core.config import cfg
 from core.recommend import PROFILES, assign_actions, get_profile
 
-PREDICTIONS_DIR = Path("data/predictions")
+PREDICTIONS_DIR = cfg.paths.predictions
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--profile", default="balanced", type=str.lower, choices=list(PROFILES))
+    parser.add_argument("--profile", default=cfg.recommend.profile, type=str.lower,
+                        choices=list(PROFILES))
     args = parser.parse_args()
     profile, rules = get_profile(args.profile)
 
