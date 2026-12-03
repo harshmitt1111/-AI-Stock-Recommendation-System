@@ -10,7 +10,7 @@ def run_step(step_name, command):
     print("===================================================\n")
 
     result = subprocess.run(
-        ["python", command],
+        [sys.executable, command],
         text=True
     )
 
@@ -45,6 +45,21 @@ def main():
     run_step(
         "Feature Engineering",
         "feature_engineering_all_stocks.py"
+    )
+
+
+    # -----------------------------
+    # RETURN MODEL TRAINING
+    # -----------------------------
+
+    run_step(
+        "Label 1-Month Returns",
+        "regressor/label_all_stocks_regression.py"
+    )
+
+    run_step(
+        "Train Return Model",
+        "regressor/train_model_regressor.py"
     )
 
 

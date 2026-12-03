@@ -1,77 +1,44 @@
-import pandas as pd
+"""Normalise every raw price file into data/cleaned/<SYMBOL>.csv.
+
+All format handling lives in core.prices.load_price_file; this script just
+applies it to each raw file and reports what happened.
+"""
+
 from pathlib import Path
 
-RAW_DIR = Path("data/raw")
-CLEAN_DIR = Path("data/clean")
+from core.prices import load_price_file, save_price_file
 
-CLEAN_DIR.mkdir(parents=True, exist_ok=True)
+RAW_DIR = Path("data/raw")
+# Every downstream script reads data/cleaned. This used to write to
+# data/clean, so the pipeline silently ran on stale files.
+CLEAN_DIR = Path("data/cleaned")
 
 print("=" * 60)
 print("CLEANING ALL STOCK PRICE FILES")
 print("=" * 60)
 
-success = 0
-skipped = 0
+success, skipped = 0, 0
 
-for file in RAW_DIR.glob("*.csv"):
-    fname = file.name
-
-    # Skip non-price reference files
-    if fname.lower().startswith("nse_"):
-        print(f"Skipping {fname}: reference file")
+for file in sorted(RAW_DIR.glob("*.csv")):
+    if file.name.lower().startswith("nse_"):
+        print(f"Skipping {file.name}: reference file")
         skipped += 1
         continue
 
     try:
-        print(f"Cleaning {fname}...")
-
-        df = pd.read_csv(file)
-
-        # Try to detect DATE column
-        date_col = None
-        for col in df.columns:
-            if col.upper() in ["DATE", "TIMESTAMP"]:
-                date_col = col
-                break
-
-        if date_col is None:
-            print(f"Skipping {fname}: No DATE column")
-            skipped += 1
-            continue
-
-        # Parse date safely
-        df[date_col] = pd.to_datetime(df[date_col], errors="coerce")
-        df = df.dropna(subset=[date_col])
-        df = df.sort_values(date_col)
-        df = df.set_index(date_col)
-
-        # Ensure CLOSE exists
-        close_col = None
-        for col in df.columns:
-            if col.upper() == "CLOSE":
-                close_col = col
-                break
-
-        if close_col is None:
-            print(f"Skipping {fname}: No CLOSE column")
-            skipped += 1
-            continue
-
-        # Keep only useful columns
-        keep_cols = [c for c in df.columns if c.upper() in ["OPEN", "HIGH", "LOW", "CLOSE", "VOLUME"]]
-        df = df[keep_cols]
-
-        # Drop rows with missing CLOSE
-        df = df.dropna(subset=[close_col])
-
-        # Save cleaned file
-        out_file = CLEAN_DIR / fname
-        df.to_csv(out_file)
-        success += 1
-
+        df = load_price_file(file)
     except Exception as e:
-        print(f"Skipping {fname}: {e}")
+        print(f"Skipping {file.name}: {e}")
         skipped += 1
+        continue
+
+    if df.empty:
+        print(f"Skipping {file.name}: no valid rows")
+        skipped += 1
+        continue
+
+    save_price_file(df, CLEAN_DIR / file.name)
+    success += 1
 
 print("=" * 60)
 print("CLEANING SUMMARY")

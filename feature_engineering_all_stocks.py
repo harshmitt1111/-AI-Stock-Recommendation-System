@@ -1,45 +1,39 @@
+"""Build the historical feature table used for training.
+
+Feature definitions come from core.features so training and live prediction
+always compute identical values.
+"""
+
+from pathlib import Path
+
 import pandas as pd
-import numpy as np
-import os
 
-cleaned_dir = "data/cleaned"
-feature_dir = "data/features"
+from core.features import compute_features
+from core.prices import load_price_file, symbol_from_path
 
-os.makedirs(feature_dir, exist_ok=True)
+CLEANED_DIR = Path("data/cleaned")
+FEATURE_DIR = Path("data/features")
+START_DATE = "2015-01-01"
+
+FEATURE_DIR.mkdir(parents=True, exist_ok=True)
 
 all_features = []
 
-for file in os.listdir(cleaned_dir):
-    if not file.endswith(".csv"):
-        continue
-
-    ticker = file.replace(".csv", "")
+for file in sorted(CLEANED_DIR.glob("*.csv")):
+    ticker = symbol_from_path(file)
     print(f"Processing {ticker}...")
 
-    df = pd.read_csv(f"{cleaned_dir}/{file}", index_col=0, parse_dates=True)
-    df = df.loc["2015-01-01":"2025-12-31"]
-
-    df["Returns"] = df["Close"].pct_change()
-
-    df["Volatility_30d"] = df["Returns"].rolling(30).std() * np.sqrt(252)
-    df["Volatility_90d"] = df["Returns"].rolling(90).std() * np.sqrt(252)
-
-    df["Momentum_6m"] = df["Close"] / df["Close"].shift(126) - 1
-    df["Momentum_12m"] = df["Close"] / df["Close"].shift(252) - 1
-
-    df["MA_50"] = df["Close"].rolling(50).mean()
-    df["MA_200"] = df["Close"].rolling(200).mean()
-    df["Trend"] = df["MA_50"] / df["MA_200"] - 1
-
-    df = df.dropna()
+    # Compute on full history first, then trim: otherwise the first year after
+    # START_DATE is lost to rolling-window warm-up.
+    df = compute_features(load_price_file(file))
+    df = df.loc[START_DATE:].dropna()
     df["Ticker"] = ticker
 
     all_features.append(df)
 
-# Combine all stocks
 features_df = pd.concat(all_features)
-
-features_df.to_csv("data/features/all_stock_features.csv")
+features_df.to_csv(FEATURE_DIR / "all_stock_features.csv")
 
 print("Feature engineering completed for all stocks.")
-print(features_df.head())
+print(f"Rows: {len(features_df):,}  |  "
+      f"{features_df.index.min().date()} -> {features_df.index.max().date()}")

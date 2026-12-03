@@ -7,3 +7,4 @@ yfinance
 requests
 torch
 matplotlib
+pytest

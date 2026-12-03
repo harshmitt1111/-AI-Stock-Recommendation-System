@@ -1,0 +1,63 @@
+WALK-FORWARD BACKTEST
+Period      : 2018-01-01 -> 2026-02-02 (97 monthly rebalances)
+Portfolio   : top 10, equal weight, 25 bps cost per side
+Avg universe: 80 stocks
+Caveat      : survivorship bias (today's index members only)
+
+[Model]
+  Total Return             385.49%
+  CAGR                      21.59%
+  Volatility                26.95%
+  Sharpe                      0.87
+  Max Drawdown             -38.35%
+  Best Period               24.78%
+  Worst Period             -28.10%
+  Win Rate                  59.79%
+
+[Momentum_12m]
+  Total Return             385.09%
+  CAGR                      21.57%
+  Volatility                22.53%
+  Sharpe                      0.99
+  Max Drawdown             -30.02%
+  Best Period               16.11%
+  Worst Period             -24.65%
+  Win Rate                  62.89%
+
+[EqualWeight_Universe]
+  Total Return             346.58%
+  CAGR                      20.34%
+  Volatility                18.03%
+  Sharpe                      1.13
+  Max Drawdown             -29.26%
+  Best Period               15.25%
+  Worst Period             -23.26%
+  Win Rate                  69.07%
+
+[Nifty50]
+  Total Return             138.24%
+  CAGR                      11.34%
+  Volatility                17.10%
+  Sharpe                      0.72
+  Max Drawdown             -32.25%
+  Best Period               12.60%
+  Worst Period             -25.86%
+  Win Rate                  60.82%
+
+[Model vs EqualWeight_Universe]
+  Excess Return (ann.)       3.04%
+  Tracking Error            14.17%
+  Information Ratio           0.21
+  Beat Benchmark %          50.52%
+
+[Model vs Momentum_12m]
+  Excess Return (ann.)       1.12%
+  Tracking Error            16.41%
+  Information Ratio           0.07
+  Beat Benchmark %          49.48%
+
+[Prediction quality]
+  Mean IC                     0.01
+  IC t-stat                   0.82
+  IC > 0 %                  58.76%
+  Avg Turnover              81.59%
